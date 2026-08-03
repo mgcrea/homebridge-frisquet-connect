@@ -1,2 +1,4 @@
+# pnpm 10 blocks postinstall scripts by default. esbuild needs its own to link
+# the platform binary; vitest pulls it in through vite for TypeScript transform.
 onlyBuiltDependencies:
   - esbuild

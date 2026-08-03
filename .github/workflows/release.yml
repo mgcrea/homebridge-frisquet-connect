@@ -1,0 +1,57 @@
+# Publishes to npm when a version tag is pushed.
+#
+# Division of labour with release-it: `pnpm release` bumps the version, commits,
+# tags and creates the GitHub release locally. Pushing that tag triggers this
+# workflow, which is the only thing that ever publishes to npm.
+#
+# Authentication is npm trusted publishing via OIDC — there is no NPM_TOKEN and
+# NODE_AUTH_TOKEN must NOT be set, because its presence makes npm prefer the
+# token over the OIDC exchange and the publish loses its provenance.
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+*"
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+          cache: pnpm
+
+      # Trusted publishing needs npm >= 11.5.1, which is newer than the npm
+      # bundled with any Node release currently in the matrix.
+      - name: Upgrade npm
+        run: npm install -g npm@latest
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify the tag matches package.json
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG"
+            exit 1
+          fi
+
+      - run: pnpm run lint
+      - run: pnpm run check
+      - run: pnpm run format:check
+      - run: pnpm run spec
+      - run: pnpm run build
+
+      - name: Publish
+        run: npm publish --provenance --access public

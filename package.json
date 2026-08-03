@@ -1,62 +1,75 @@
 {
   "name": "homebridge-frisquet-connect",
+  "displayName": "Frisquet Connect",
   "version": "0.11.0",
-  "description": "Homebridge plugin for Frisquet Connect",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "description": "Homebridge plugin for Frisquet Connect boilers, exposing every heating zone as a HomeKit thermostat",
   "author": "Olivier Louvignes <olivier@mgcrea.io>",
-  "repository": "github:mgcrea/homebridge-frisquet-connect",
-  "license": "MIT",
-  "keywords": [
-    "homebridge-plugin"
-  ],
-  "engines": {
-    "node": ">=18.20.4",
-    "homebridge": "^1.6.0 || ^2.0.0-beta.0"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mgcrea/homebridge-frisquet-connect.git"
   },
+  "homepage": "https://github.com/mgcrea/homebridge-frisquet-connect#readme",
+  "bugs": "https://github.com/mgcrea/homebridge-frisquet-connect/issues",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist",
+    "config.schema.json"
+  ],
+  "keywords": [
+    "homebridge-plugin",
+    "homebridge",
+    "homekit",
+    "frisquet",
+    "frisquet-connect",
+    "boiler",
+    "thermostat",
+    "heating"
+  ],
   "scripts": {
-    "start": "NODE_TLS_REJECT_UNAUTHORIZED=0 DEBUG=homebridge-frisquet-connect homebridge -D -U ./.homebridge -P .",
-    "start:node": "NODE_TLS_REJECT_UNAUTHORIZED=0 NODE_PATH=src/ ts-node .",
-    "start:watch": "nodemon --ext \"ts,tsx\" --watch \"lib/\" --exec \"yarn start\"",
-    "start:prod": "npm run spec:watch",
-    "clean": "rm -rf .homebridge/persist/* .homebridge/accessories/*",
-    "test": "npm run format && npm run lint && npm run spec",
-    "spec": "NODE_TLS_REJECT_UNAUTHORIZED=0 CI=true jest --runInBand --colors --passWithNoTests",
-    "spec:watch": "npm run spec --watch",
-    "spec:coverage": "npm run spec --coverage",
-    "lint": "eslint src/",
-    "format": "prettier --check src/ test/",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "lint": "oxlint src/ test/ scripts/",
+    "lint:fix": "oxlint --fix src/ test/ scripts/",
+    "format": "oxfmt --write src/ test/ scripts/",
+    "format:check": "oxfmt --check src/ test/ scripts/",
     "check": "tsc --noEmit",
-    "build": "tsup",
-    "prepublishOnly": "npm run build"
+    "spec": "vitest --run",
+    "coverage": "vitest --run --coverage",
+    "watch": "vitest",
+    "probe": "tsx scripts/probe.ts",
+    "dev:homebridge": "homebridge -D -U ./.homebridge -P . --strict-plugin-resolution",
+    "clean": "rm -rf .homebridge/persist/* .homebridge/accessories/*",
+    "test": "pnpm run lint && pnpm run check && pnpm run spec && pnpm run format:check",
+    "release": "release-it",
+    "prepublishOnly": "pnpm run test && pnpm run build"
+  },
+  "engines": {
+    "node": "^22 || ^24 || ^26",
+    "homebridge": "^2.0.0"
   },
   "dependencies": {
-    "chalk": "^5.6.2",
-    "debug": "^4.4.3",
-    "fakegato-history": "^0.6.7",
-    "got": "^14.6.6",
-    "lodash": "^4.17.23"
+    "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@mgcrea/eslint-config-node": "^0.14.1",
-    "@tsconfig/node20": "^20.1.9",
-    "@types/debug": "^4.1.12",
-    "@types/jest": "^30.0.0",
-    "@types/lodash": "^4.17.23",
+    "@tsconfig/node-lts": "^24.0.0",
+    "@tsconfig/strictest": "^2.0.8",
     "@types/node": "^25.0.3",
-    "@types/node-persist": "^3.1.8",
-    "@types/ws": "^8.18.1",
-    "@typescript-eslint/eslint-plugin": "^8.56.0",
-    "@typescript-eslint/parser": "^8.56.0",
-    "eslint": "^9.39.2",
+    "@vitest/coverage-v8": "^4.1.10",
     "homebridge": "^2.0.0-beta.0",
-    "jest": "^30.2.0",
-    "nock": "^14.0.11",
-    "prettier": "^3.8.1",
-    "prettier-plugin-organize-imports": "^4.3.0",
-    "ts-node": "^10.9.2",
-    "tsup": "^8.5.1",
-    "typescript": "^5.9.3"
+    "msw": "^2.12.4",
+    "oxfmt": "^0.61.0",
+    "oxlint": "^1.76.0",
+    "release-it": "^21.0.1",
+    "tsdown": "^0.21.8",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
   },
   "packageManager": "pnpm@10.30.0"
 }
