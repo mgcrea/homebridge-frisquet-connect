@@ -10,12 +10,21 @@ import type { ZoneState } from "./types.js";
  * coalescer, the client and the platform are all written against `ZoneOrder`
  * and stay correct regardless of what the endpoint turns out to want.
  *
- * PROVENANCE: no write request appears in any capture we hold — the recorded
- * session is read-only. The shape below is reconstructed from an independent
- * client (markkvdb/frisquet-api) and is consistent with every field name the
- * capture does show. Confirm it with `pnpm probe --write` before trusting it:
- * a wrong `cle` is accepted with a 200 and then silently ignored, so the probe
- * diffs `carac_zone` before and after rather than checking the status code.
+ * PROVENANCE: no write appears in the capture this plugin was built from — the
+ * recorded session is read-only — so the shape was reconstructed from an
+ * independent client (markkvdb/frisquet-api) and then verified against a real
+ * boiler with `scripts/probe.ts`.
+ *
+ * Confirmed on a Hydromotrix Condensation, two zones:
+ *   - POST /ordres/{siteId} with a JSON array of {cle, valeur}, values as
+ *     strings, keys suffixed with the zone's `numero`.
+ *   - CONS_CONF_Z1  190 → 195 → 190, echoed back on the next read.
+ *   - SELECTEUR_Z1  8 → 5 → 8, echoed back on the next read.
+ *
+ * Following the same pattern but not individually exercised: CONS_RED_Z*,
+ * CONS_HG_Z*, ACTIVITE_BOOST_Z*. A wrong `cle` is accepted with a 200 and then
+ * silently dropped, which is why the probe diffs the whole `carac_zone` instead
+ * of trusting the status code — re-run it if a write ever appears to do nothing.
  * ---------------------------------------------------------------------------
  */
 

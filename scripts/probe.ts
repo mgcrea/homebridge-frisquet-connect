@@ -116,82 +116,121 @@ const main = async (): Promise<void> => {
   }
 
   const zoneState = parseZoneState(zone);
-  const before = { ...zone.carac_zone };
-  const original = before.CONS_CONF;
-  if (original === null || original === undefined) {
+
+  /**
+   * Write one field, confirm the boiler echoed it, then put it back.
+   *
+   * The confirmation reads `carac_zone` and diffs the whole thing: an order
+   * carrying a key the API does not recognise is accepted with a 200 and then
+   * quietly dropped, so the status code proves nothing on its own.
+   */
+  const verify = async (
+    label: string,
+    field: keyof CaracZone,
+    original: number,
+    next: number,
+    order: (value: number) => ZoneOrder,
+  ): Promise<boolean> => {
+    const request = buildZoneOrderRequest(siteId, zoneState, order(next));
+    console.log(`\n── ${label} ──`);
+    console.log(`    ${field} is currently ${original}`);
+    console.log(`    ${request.method} ${request.path}`);
+    console.log(`    ${request.body}`);
+    if (original === next) {
+      console.log("    (writing the current value back — this changes nothing)");
+    }
+
+    const before: CaracZone = { ...caracOf(site, target) };
+    await client.sendZoneOrder(siteId, zoneState, order(next));
+    console.log(`✓ Accepted. Waiting ${ORDER_SETTLE_MS / 1000}s for the boiler to settle…`);
+    await sleep(ORDER_SETTLE_MS);
+
+    const afterCarac = caracOf(await client.getSite(siteId), target);
+    if (!afterCarac) {
+      console.error("Zone disappeared between reads.");
+      process.exit(1);
+    }
+
+    const changes = diffCarac(before, afterCarac);
+    console.log("carac_zone diff:");
+    console.log(
+      changes.length === 0 ? "    (nothing changed)" : changes.map((c) => `    ${c}`).join("\n"),
+    );
+
+    if (original === next) {
+      console.log(
+        changes.length === 0
+          ? "✓ A no-op write was accepted and changed nothing, as expected.\n" +
+              "  The endpoint and body are well-formed, but this does not prove the key\n" +
+              "  does anything. Re-run with a real value to confirm the round trip."
+          : "! A no-op write changed something — inspect the diff before trusting this key.",
+      );
+      return changes.length === 0;
+    }
+
+    const landed = afterCarac[field] === next;
+    console.log(
+      landed
+        ? `✓ ${field} is now ${String(afterCarac[field])}. The write round-tripped.`
+        : `! ${field} is ${String(afterCarac[field])}, expected ${next}. The order was accepted\n` +
+            "  but did not take effect — the key is probably wrong.",
+    );
+
+    console.log(`Restoring ${field} to ${original}…`);
+    await client.sendZoneOrder(siteId, zoneState, order(original));
+    await sleep(ORDER_SETTLE_MS);
+    const restored = caracOf(await client.getSite(siteId), target);
+    console.log(
+      restored?.[field] === original
+        ? "✓ Restored."
+        : `! Restore did not take: ${field} is ${String(restored?.[field])}, expected ${original}.\n` +
+            "  Set it back from the Frisquet app.",
+    );
+
+    return landed;
+  };
+
+  console.log(`\nWrite probe on ${target}`);
+
+  const currentSetpoint = zone.carac_zone.CONS_CONF;
+  if (currentSetpoint === null || currentSetpoint === undefined) {
     console.error("\nThis zone reports no CONS_CONF, so there is nothing safe to write back.");
     process.exit(1);
   }
+  const requestedSetpoint = process.env["PROBE_SETPOINT"];
+  await verify(
+    "Setpoint (CONS_CONF_Z*)",
+    "CONS_CONF",
+    currentSetpoint,
+    requestedSetpoint ? toDecidegrees(Number(requestedSetpoint)) : currentSetpoint,
+    (comfortSetpoint) => ({ comfortSetpoint }),
+  );
 
-  // Default to writing the value the zone already has. If the endpoint or the
-  // body shape is wrong, nothing is lost; if it is right, carac_zone is
-  // unchanged and the 200 is confirmed to mean something.
-  const requested = process.env["PROBE_SETPOINT"];
-  const nextDdeg = requested ? toDecidegrees(Number(requested)) : original;
-  const order: ZoneOrder = { comfortSetpoint: nextDdeg };
-
-  const request = buildZoneOrderRequest(siteId, zoneState, order);
-  console.log(`\nWrite probe on ${target}`);
-  console.log(`    CONS_CONF is currently ${original} (${original / 10} °C)`);
-  console.log(`    ${request.method} ${request.path}`);
-  console.log(`    ${request.body}`);
-  if (!requested) {
-    console.log("    (writing the current value back — this changes nothing)");
-  }
-
-  await client.sendZoneOrder(siteId, zoneState, order);
-  console.log(`✓ Accepted. Waiting ${ORDER_SETTLE_MS / 1000}s for the boiler to settle…`);
-  await sleep(ORDER_SETTLE_MS);
-
-  const after = await client.getSite(siteId);
-  const afterCarac = caracOf(after, target);
-  if (!afterCarac) {
-    console.error("Zone disappeared between reads.");
-    process.exit(1);
-  }
-
-  const changes = diffCarac(before, afterCarac);
-  console.log("\ncarac_zone diff after the write:");
-  if (changes.length === 0) {
-    console.log("    (nothing changed)");
-  } else {
-    for (const change of changes) {
-      console.log(`    ${change}`);
+  // The mode write is the other half of the plugin's write path — it is what
+  // TargetHeatingCoolingState calls — and it fails silently if the key is
+  // wrong, so it is worth confirming separately.
+  const requestedSelector = process.env["PROBE_SELECTOR"];
+  if (requestedSelector) {
+    const currentSelector = zone.carac_zone.SELECTEUR;
+    if (currentSelector === null || currentSelector === undefined) {
+      console.error("\nThis zone reports no SELECTEUR.");
+      process.exit(1);
     }
-  }
-
-  if (!requested) {
-    console.log(
-      changes.length === 0
-        ? "\n✓ A no-op write was accepted and changed nothing, as expected.\n" +
-            "  That confirms the endpoint and body are well-formed, but NOT that the\n" +
-            "  key does anything. Re-run with PROBE_SETPOINT to prove the round trip.\n"
-        : "\n! A no-op write changed something. Inspect the diff above before trusting\n" +
-            "  the order keys in src/api/orders.ts.\n",
+    await verify(
+      "Mode (SELECTEUR_Z*)",
+      "SELECTEUR",
+      currentSelector,
+      Number(requestedSelector),
+      (selector) => ({ selector }),
     );
-    return;
+  } else {
+    console.log(
+      "\nSet PROBE_SELECTOR=5 to also verify the mode write (5 auto, 6 confort,\n" +
+        "7 réduit, 8 hors-gel). It is restored afterwards.",
+    );
   }
 
-  const landed = afterCarac.CONS_CONF === nextDdeg;
-  console.log(
-    landed
-      ? `\n✓ CONS_CONF is now ${String(afterCarac.CONS_CONF)}. The write round-tripped.`
-      : `\n! CONS_CONF is ${String(afterCarac.CONS_CONF)}, expected ${nextDdeg}.\n` +
-          "  The order was accepted but did not take effect — the key is probably wrong,\n" +
-          "  or this boiler wants a dérogation (MODE_DERO) rather than a setpoint edit.",
-  );
-
-  console.log(`\nRestoring CONS_CONF to ${original}…`);
-  await client.sendZoneOrder(siteId, zoneState, { comfortSetpoint: original });
-  await sleep(ORDER_SETTLE_MS);
-
-  const restored = caracOf(await client.getSite(siteId), target);
-  console.log(
-    restored?.CONS_CONF === original
-      ? "✓ Restored.\n"
-      : `! Restore did not take: CONS_CONF is ${String(restored?.CONS_CONF)}, expected ${original}.\n` +
-          "  Set it back from the Frisquet app.\n",
-  );
+  console.log("");
 };
 
 await main().catch((error: unknown) => {

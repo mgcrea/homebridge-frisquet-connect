@@ -127,8 +127,10 @@ setpoint back to itself, so it changes nothing even if the command is wrong:
 FRISQUET_EMAIL=… FRISQUET_PASSWORD='…' PROBE_WRITE=Z1 pnpm probe
 ```
 
-Adding `PROBE_SETPOINT=19.5` makes a real change, confirms it round-tripped, and
-restores the original value.
+Adding `PROBE_SETPOINT=19.5` or `PROBE_SELECTOR=5` makes a real change, confirms
+the boiler echoed it back, and restores the original value. Both diff the whole
+of `carac_zone` rather than trusting the status code, because an unrecognised
+command is accepted with a 200 and then quietly dropped.
 
 ## Development
 
@@ -152,15 +154,14 @@ they call is covered in pure form.
 
 ## Limitations
 
-- **The write protocol is not fully verified.** The command endpoint does not
-  appear in the traffic capture this plugin was built from; its shape comes from
-  an independent client and matches every field name the capture does show. It
-  is isolated in `src/api/orders.ts`, and `scripts/probe.ts` exists to confirm
-  it against a real boiler. If a write is silently ignored, that is where to
-  look.
 - **Changing a setpoint is permanent, not a temporary boost.** It edits the
   scheduled setpoint rather than creating a dérogation, so the change persists
   until you change it back.
+- **Some write keys are inferred.** Setting a temperature and setting a mode are
+  both verified against a real boiler; the reduced, frost-protection and boost
+  keys follow the same confirmed pattern but have not been individually tested.
+  They are all isolated in `src/api/orders.ts`, and `scripts/probe.ts` will tell
+  you in one run if any of them is wrong.
 - **The boiler is slow.** It uplinks its state every few minutes, so a change
   made at the physical panel can take a poll interval to appear. Changes made
   from HomeKit are confirmed within seconds.

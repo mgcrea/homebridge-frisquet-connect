@@ -169,19 +169,39 @@ write coalescer exists to exploit.
 
 `{n}` is the zone's `numero`, not its `identifiant`.
 
-> **Unverified.** No write appears in the capture this documentation is based on
-> — the recorded session was read-only. The table above comes from an
-> independent client and is consistent with every field name the capture shows,
-> but it has not been confirmed against a live boiler. A wrong `cle` is accepted
-> with a 200 and then silently ignored, so `scripts/probe.ts` diffs the whole
-> `carac_zone` before and after a write instead of trusting the status code.
-> Everything the plugin assumes about writes lives in `src/api/orders.ts`.
+### What has actually been verified
 
-An open question the probe should settle: writing `CONS_CONF_Z{n}` changes the
-*scheduled* comfort setpoint permanently, whereas a HomeKit user nudging the dial
-usually means "warmer until I say otherwise" — closer to a dérogation
-(`MODE_DERO`, reflected back as `DERO: true`). Which one the official app sends
-determines which the plugin should.
+No write appears in the capture this documentation is based on — that session
+was read-only — so the table above was reconstructed from an independent client
+and then checked against a real boiler (Hydromotrix Condensation, two zones)
+with `scripts/probe.ts`:
+
+| Key | Result |
+| --- | --- |
+| `CONS_CONF_Z1` | `190 → 195 → 190`, echoed back on the next read ✓ |
+| `SELECTEUR_Z1` | `8 → 5 → 8`, echoed back on the next read ✓ |
+
+That confirms the endpoint, the `[{cle, valeur}]` body, string-valued fields,
+and the `numero` suffix — for both a setpoint and an enum. `CONS_RED_Z{n}`,
+`CONS_HG_Z{n}` and `ACTIVITE_BOOST_Z{n}` follow the same pattern from the same
+source but have not been individually exercised.
+
+A wrong `cle` is accepted with a 200 and then silently dropped, which is why the
+probe diffs the whole `carac_zone` rather than trusting the status code. If a
+write ever appears to do nothing, `src/api/orders.ts` is the only file involved.
+
+Worth knowing: after `SELECTEUR` changed, only `SELECTEUR` moved in the diff.
+`MODE` and `CAMB` are recomputed on the boiler's own uplink cycle rather than
+immediately, so a mode change takes a few minutes to be reflected in the derived
+fields even though the write itself lands instantly.
+
+### Setpoint versus dérogation
+
+Writing `CONS_CONF_Z{n}` changes the *scheduled* comfort setpoint permanently,
+whereas a HomeKit user nudging the dial usually means "warmer until I say
+otherwise" — closer to a dérogation (`MODE_DERO`, reflected back as
+`DERO: true`). The plugin currently does the former. Which one the official app
+sends has not been captured, and is the open question here.
 
 ## Rate limiting
 
