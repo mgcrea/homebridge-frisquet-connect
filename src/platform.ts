@@ -147,6 +147,10 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
       // A boiler that is unreachable at boot must not leave the platform dead:
       // the poll timer below is installed either way, so it recovers by itself.
       this.log.error(`Initial discovery failed: ${describe(error)}`);
+      // The message alone rarely says where a HAP registration went wrong.
+      if (error instanceof Error && error.stack) {
+        this.log.debug(error.stack);
+      }
       this.log.info("Will keep retrying on the normal poll interval.");
     }
 
@@ -260,8 +264,35 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
       AccessoryCategory.THERMOSTAT,
     );
     this.#zones.set(uuid, new ThermostatAccessory(this, accessory, site, zone));
-    this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+    this.#publish(accessory);
     this.#cached.set(uuid, accessory);
+  }
+
+  /**
+   * Register one accessory with the bridge, tolerating a failure.
+   *
+   * Discovery registers several accessories in a row, and a single one failing
+   * must not cost the user the rest of them — before this was isolated, one
+   * rejected zone meant no zones and no sensor at all.
+   *
+   * Homebridge 2.0.0-beta.71 makes that concrete: `Server` and `BridgeService`
+   * both subscribe to the same `registerPlatformAccessories` event, and the
+   * former just delegates to the latter, so every registration runs twice. The
+   * first bridges the accessory; the second throws "already bridged". The
+   * accessory is live either way, which is why this is logged as debug rather
+   * than surfaced as a failure.
+   */
+  #publish(accessory: PlatformAccessory): void {
+    try {
+      this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+    } catch (error) {
+      const message = describe(error);
+      if (message.includes("already bridged")) {
+        this.log.debug(`${accessory.displayName} was already bridged: ${message}`);
+        return;
+      }
+      this.log.warn(`Could not register ${accessory.displayName}: ${message}`);
+    }
   }
 
   #registerOutside(uuid: string, site: Site): void {
@@ -288,7 +319,7 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
       AccessoryCategory.SENSOR,
     );
     this.#outside = new OutsideTemperatureAccessory(this, accessory, site);
-    this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+    this.#publish(accessory);
     this.#cached.set(uuid, accessory);
   }
 
