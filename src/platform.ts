@@ -42,6 +42,7 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
   readonly #zones = new Map<string, ThermostatAccessory>();
 
   #outside: OutsideTemperatureAccessory | undefined;
+  #outsideUuid: string | undefined;
   #client: FrisquetConnectClient | undefined;
   #siteId: string | undefined;
   #pollTimer: NodeJS.Timeout | undefined;
@@ -169,6 +170,7 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
     for (const zone of this.#zones.values()) {
       zone.dispose();
     }
+    this.#outside?.dispose();
   }
 
   /**
@@ -263,6 +265,8 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
   }
 
   #registerOutside(uuid: string, site: Site): void {
+    this.#outsideUuid = uuid;
+
     if (this.#outside) {
       this.#outside.update(site);
       return;
@@ -316,6 +320,15 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
       this.#cached.delete(uuid);
       this.#zones.get(uuid)?.dispose();
       this.#zones.delete(uuid);
+
+      // Also drop the live wrapper, or the next poll would keep pushing values
+      // into an accessory Homebridge no longer knows about — which is what
+      // happens the moment exposeOutsideTemperature is turned off.
+      if (uuid === this.#outsideUuid) {
+        this.#outside?.dispose();
+        this.#outside = undefined;
+        this.#outsideUuid = undefined;
+      }
     }
   }
 
