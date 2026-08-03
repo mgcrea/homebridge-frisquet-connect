@@ -1,7 +1,7 @@
 {
   "name": "homebridge-frisquet-connect",
   "displayName": "Frisquet Connect",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Homebridge plugin for Frisquet Connect boilers, exposing every heating zone as a HomeKit thermostat",
   "author": "Olivier Louvignes <olivier@mgcrea.io>",
   "repository": {
