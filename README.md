@@ -1,128 +1,177 @@
+<!-- markdownlint-disable MD033 MD041 -->
+
 # homebridge-frisquet-connect
 
 <p align="center">
   <a href="https://www.npmjs.com/package/homebridge-frisquet-connect">
-    <img src="https://img.shields.io/npm/v/homebridge-frisquet-connect.svg" alt="Homebridge Frisquet Connect NPM Package" />
+    <img src="https://img.shields.io/npm/v/homebridge-frisquet-connect.svg?style=for-the-badge" alt="npm version" />
   </a>
   <a href="https://www.npmjs.com/package/homebridge-frisquet-connect">
-    <img src="https://img.shields.io/npm/dm/homebridge-frisquet-connect.svg" alt="Homebridge Frisquet Connect NPM Download Count" />
+    <img src="https://img.shields.io/npm/dt/homebridge-frisquet-connect.svg?style=for-the-badge" alt="npm total downloads" />
   </a>
-  <a href="https://travis-ci.com/mgcrea/homebridge-frisquet-connect">
-    <img src="https://travis-ci.com/mgcrea/homebridge-frisquet-connect.svg?branch=master" alt="Homebridge Frisquet Connect Travis Builds" />
+  <a href="https://www.npmjs.com/package/homebridge-frisquet-connect">
+    <img src="https://img.shields.io/npm/dm/homebridge-frisquet-connect.svg?style=for-the-badge" alt="npm monthly downloads" />
   </a>
-  <a href="https://david-dm.org/mgcrea/homebridge-frisquet-connect">
-    <img src="https://david-dm.org/mgcrea/homebridge-frisquet-connect/status.svg" alt="Homebridge Frisquet Connect Dependencies" />
+  <a href="https://github.com/mgcrea/homebridge-frisquet-connect/blob/master/LICENSE">
+    <img src="https://img.shields.io/npm/l/homebridge-frisquet-connect.svg?style=for-the-badge" alt="license" />
   </a>
-  <a href="https://codecov.io/gh/mgcrea/homebridge-frisquet-connect">
-    <img src="https://codecov.io/gh/mgcrea/homebridge-frisquet-connect/branch/master/graph/badge.svg" alt="Homebridge Frisquet Connect Code Coverage" />
+  <a href="https://github.com/mgcrea/homebridge-frisquet-connect/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/mgcrea/homebridge-frisquet-connect/ci.yml?branch=master&style=for-the-badge" alt="build status" />
   </a>
 </p>
 
 ---
 
-[Homebridge](https://homebridge.io/) plugin to easily manage [Frisquet Connect hardware](https://connect.frisquet.com/) by [Frisquet](https://www.frisquet.com/) from [Apple HomeKit](https://www.apple.com/ios/home/).
+A [Homebridge](https://homebridge.io/) plugin for
+[Frisquet Connect](https://connect.frisquet.com/) boilers. Every heating zone
+becomes a HomeKit thermostat you can read and control, and the outdoor probe —
+if your boiler has one — becomes a temperature sensor.
 
-- Built with [TypeScript](https://www.typescriptlang.org/) for static type checking with exported types along the library.
+## Features
 
-## Documentation
+- **Each zone is a thermostat.** Read the room temperature and the applied
+  setpoint, change the target temperature, and switch between the boiler's
+  schedule, permanent heating, and frost protection.
+- **Auto is a first-class mode.** A zone following its weekly schedule shows as
+  _auto_ in the Home app rather than pretending to be on or off.
+- **Instant reads.** State is refreshed on a poll loop, so opening the Home app
+  never waits on the network.
+- **Writes are merged.** A scene that changes mode and temperature together
+  sends one command to the boiler, not several.
+- **Alarms surface.** A real boiler fault shows up on the outdoor sensor and in
+  the Homebridge log.
 
-### Installation
+## Requirements
 
-1. Add `homebridge-frisquet-connect` plugin to your homebridge install:
+- Node.js 22, 24 or 26
+- Homebridge 2.0 or newer
+- A Frisquet Connect account — the same one the mobile app uses
 
-- eg. using [oznu/docker-homebridge](https://github.com/oznu/docker-homebridge), update `./volumes/homebridge/package.json`
+## Installation
 
-```json
-{
-  "private": true,
-  "description": "This file keeps track of which plugins should be installed.",
-  "dependencies": {
-    "homebridge-dummy": "^0.4.0",
-    "homebridge-frisquet-connect": "^0.2.1"
-  }
-}
+Search for **Frisquet Connect** in the Homebridge UI, or:
+
+```sh
+npm install -g homebridge-frisquet-connect
 ```
 
-2. Configure the `homebridge-frisquet-connect` platform, providing your Tydom identifiers:
+## Configuration
 
 ```json
 {
-  "bridge": {
-    "name": "Homebridge 27C9",
-    "username": "0E:21:1B:E7:27:C9",
-    "port": 53619,
-    "pin": "031-45-154"
-  },
-  "accessories": [],
   "platforms": [
     {
       "platform": "FrisquetConnect",
-      "username": "username@domain.com",
-      "password": "YourPassw0rd"
+      "email": "you@example.com",
+      "password": "your-password"
     }
   ]
 }
 ```
 
-### Configurations
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `email` | string | — | **Required.** The address you sign in to the Frisquet Connect app with. |
+| `password` | string | — | **Required.** Your Frisquet Connect password. |
+| `siteId` | string | first boiler | Only needed when the account has more than one boiler. The plugin logs the available IDs at startup when it finds several. |
+| `pollInterval` | number | `180` | Seconds between reads. Minimum 60. |
+| `exposeOutsideTemperature` | boolean | `true` | Expose the outdoor probe as a temperature sensor, when the boiler reports one. |
+| `debug` | boolean | `false` | Promote debug messages to the normal log. |
 
-| **Field** | **Description**                   |
-| --------- | --------------------------------- |
-| hostname  | Frisquet Connect hostname         |
-| username  | Frisquet Connect username (email) |
-| password  | Frisquet Connect password         |
+### Credentials
 
-### Debug
+The password sits in `config.json` in plain text, as it does for every Homebridge
+plugin. If you would rather keep it out of the file, set
+`HOMEBRIDGE_FRISQUET_CONNECT_PASSWORD` in the environment and it takes
+precedence.
 
-This library uses [debug](https://www.npmjs.com/package/debug) to provide high verbosity logs, just pass the following environment:
+The Frisquet API has no header authentication — the session token travels as a
+URL query parameter. Every URL the plugin logs is redacted first, so no token or
+password reaches your log files, including with `debug` on.
 
-```bash
-DEBUG=homebridge-frisquet-connect
+## How it maps to HomeKit
+
+| Frisquet | HomeKit |
+| --- | --- |
+| `SELECTEUR` = auto (5) | Target state **Auto** — follow the weekly schedule |
+| `SELECTEUR` = confort (6) / réduit (7) | Target state **Heat** |
+| `SELECTEUR` = hors-gel (8) | Target state **Off** — frost protection, not truly off |
+| `TAMB` | Current temperature |
+| `CAMB` | Target temperature |
+| Setpoint leads the room by more than 1 °C | Current state **Heating** |
+| `CHAUDIERE_EN_VEILLE` | Current state **Off** |
+| `T_EXT` | Outdoor temperature sensor |
+| `alarmes` | Status fault on the outdoor sensor |
+
+Setting **Off** in the Home app puts the zone into frost protection rather than
+shutting it down, because a boiler zone has no off position that is safe in
+winter. That is what the selector's own off position does in the Frisquet app.
+
+Changing the target temperature edits whichever setpoint is currently in effect:
+comfort during a comfort period, reduced during a reduced one. The applied
+setpoint (`CAMB`) is computed by the boiler and cannot be written directly.
+
+## Verifying your account
+
+`scripts/probe.ts` signs in and prints everything the plugin can see, without
+touching Homebridge:
+
+```sh
+FRISQUET_EMAIL=you@example.com FRISQUET_PASSWORD='…' pnpm probe
 ```
 
-### Available scripts
+It can also verify the write path. This first form writes a zone's current
+setpoint back to itself, so it changes nothing even if the command is wrong:
 
-| **Script**    | **Description**              |
-| ------------- | ---------------------------- |
-| start         | alias to `spec:watch`        |
-| test          | Run all tests                |
-| spec          | Run unit tests               |
-| spec:coverage | Run unit tests with coverage |
-| spec:watch    | Watch unit tests             |
-| lint          | Run eslint static tests      |
-| pretty        | Run prettier static tests    |
-| build         | Compile the library          |
-| build:watch   | Watch compilation            |
+```sh
+FRISQUET_EMAIL=… FRISQUET_PASSWORD='…' PROBE_WRITE=Z1 pnpm probe
+```
 
-## Authors
+Adding `PROBE_SETPOINT=19.5` makes a real change, confirms it round-tripped, and
+restores the original value.
 
-**Olivier Louvignes**
+## Development
 
-- http://olouv.com
-- http://github.com/mgcrea
+```sh
+pnpm install
+pnpm test              # lint, typecheck, tests, format check
+pnpm dev:homebridge    # run against ./.homebridge
+```
+
+The code is layered so that `src/api/` and `src/util/` never import
+`homebridge`. HAP's numeric constants are re-declared in `src/util/mapping.ts`,
+which is what lets the conversion logic, the schemas, the client and the write
+path be tested exhaustively without a HAP bridge.
+
+`src/platform.ts` and `src/accessories/` are deliberately not unit tested. They
+are kept thin, and testing them would mean mocking `Service`/`Characteristic`
+fluent chains — tests that assert the mock rather than the behaviour. Everything
+they call is covered in pure form.
+
+`docs/protocol.md` documents the wire protocol.
+
+## Limitations
+
+- **The write protocol is not fully verified.** The command endpoint does not
+  appear in the traffic capture this plugin was built from; its shape comes from
+  an independent client and matches every field name the capture does show. It
+  is isolated in `src/api/orders.ts`, and `scripts/probe.ts` exists to confirm
+  it against a real boiler. If a write is silently ignored, that is where to
+  look.
+- **Changing a setpoint is permanent, not a temporary boost.** It edits the
+  scheduled setpoint rather than creating a dérogation, so the change persists
+  until you change it back.
+- **The boiler is slow.** It uplinks its state every few minutes, so a change
+  made at the physical panel can take a poll interval to appear. Changes made
+  from HomeKit are confirmed within seconds.
+- **One boiler at a time.** An account with several is supported via `siteId`,
+  but only the selected boiler is exposed.
+- **Not exposed:** hot water (ECS) modes, boost, holiday mode, the weekly
+  schedule, and energy consumption. All are readable from the API and none are
+  wired up yet.
+- **No Eve history.** The `fakegato-history` integration was removed in 0.12
+  along with the `historyInterval` and `historyDisabled` settings.
 
 ## License
 
-```
-The MIT License
-
-Copyright (c) 2020 Olivier Louvignes <olivier@mgcrea.io>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
+MIT — see [LICENSE](./LICENSE).

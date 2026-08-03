@@ -2,48 +2,93 @@
   "pluginAlias": "FrisquetConnect",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Homebridge plugin to manage Frisquet devices via FrisquetConnect",
-  "footerDisplay": "For a detailed description, see the [GitHub](https://github.com/mgcrea/homebridge-frisquet-connect)",
+  "headerDisplay": "Exposes each heating zone of a Frisquet Connect boiler as a HomeKit thermostat, plus the outside temperature probe if one is fitted. Uses the same account as the Frisquet Connect mobile app.",
+  "footerDisplay": "Eve history graphs were removed in 0.12, along with the `historyInterval` and `historyDisabled` settings. For a detailed description, see the [GitHub repository](https://github.com/mgcrea/homebridge-frisquet-connect).",
   "schema": {
     "type": "object",
     "properties": {
-      "hostname": {
-        "title": "Frisquet Connect hostname",
+      "name": {
+        "title": "Name",
         "type": "string",
-        "required": true,
-        "default": "https://fcutappli.frisquet.com/api/v1"
+        "default": "Frisquet Connect",
+        "description": "Shown in the Homebridge logs. Has no effect on accessory names."
       },
-      "username": {
-        "title": "Frisquet Connect username",
+      "email": {
+        "title": "Email",
         "type": "string",
+        "format": "email",
         "required": true,
-        "default": "foo@bar.com"
+        "description": "The email address you sign in to the Frisquet Connect app with."
       },
       "password": {
-        "title": "Frisquet Connect password",
+        "title": "Password",
         "type": "string",
         "required": true,
-        "default": ""
+        "x-schema-form": {
+          "type": "password"
+        },
+        "description": "Your Frisquet Connect password. Set HOMEBRIDGE_FRISQUET_CONNECT_PASSWORD in the environment instead if you would rather keep it out of config.json."
       },
-      "historyInterval": {
-        "title": "History interval",
-        "type": "number",
-        "required": false,
-        "default": 900
+      "siteId": {
+        "title": "Boiler ID",
+        "type": "string",
+        "description": "Leave empty unless the account has more than one boiler. When it finds several, the plugin logs every available ID at startup."
       },
-      "historyDisabled": {
-        "title": "History disabled",
+      "pollInterval": {
+        "title": "Poll interval (seconds)",
+        "type": "integer",
+        "default": 180,
+        "minimum": 60,
+        "description": "How often to read the boiler. It only uplinks its state every few minutes, so polling faster returns identical data and risks being rate limited. Changes you make from HomeKit are confirmed within seconds regardless of this setting."
+      },
+      "exposeOutsideTemperature": {
+        "title": "Expose the outside temperature probe",
         "type": "boolean",
-        "required": false,
-        "default": false
+        "default": true,
+        "description": "Adds a temperature sensor for the outdoor probe. Only appears if your boiler actually reports one."
+      },
+      "debug": {
+        "title": "Verbose logging",
+        "type": "boolean",
+        "default": false,
+        "description": "Promotes debug messages to the normal log. Credentials and session tokens are always redacted."
       }
     }
   },
-  "form": [
-    "hostname",
-    "username",
-    "password",
-    "historyInterval",
-    "historyDisabled"
+  "layout": [
+    {
+      "type": "fieldset",
+      "title": "Account",
+      "expandable": false,
+      "items": ["name", "email", "password"]
+    },
+    {
+      "type": "fieldset",
+      "title": "Boiler",
+      "expandable": true,
+      "expanded": false,
+      "items": ["siteId"]
+    },
+    {
+      "type": "fieldset",
+      "title": "Updates",
+      "expandable": true,
+      "expanded": false,
+      "items": ["pollInterval"]
+    },
+    {
+      "type": "fieldset",
+      "title": "Accessories",
+      "expandable": true,
+      "expanded": false,
+      "items": ["exposeOutsideTemperature"]
+    },
+    {
+      "type": "fieldset",
+      "title": "Advanced",
+      "expandable": true,
+      "expanded": false,
+      "items": ["debug"]
+    }
   ]
 }
