@@ -68,7 +68,7 @@
     "release-it": "^21.0.1",
     "tsdown": "^0.22.14",
     "tsx": "^4.23.5",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.10"
   },
   "packageManager": "pnpm@10.30.0"
