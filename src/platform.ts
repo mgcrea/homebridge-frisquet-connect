@@ -275,12 +275,14 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
    * must not cost the user the rest of them — before this was isolated, one
    * rejected zone meant no zones and no sensor at all.
    *
-   * Homebridge 2.0.0-beta.71 makes that concrete: `Server` and `BridgeService`
-   * both subscribe to the same `registerPlatformAccessories` event, and the
-   * former just delegates to the latter, so every registration runs twice. The
-   * first bridges the accessory; the second throws "already bridged". The
-   * accessory is live either way, which is why this is logged as debug rather
-   * than surfaced as a failure.
+   * The "already bridged" case is called out separately because it is benign:
+   * the accessory is live either way, so it is logged as debug rather than
+   * surfaced as a failure. Homebridge 2.0.0-beta.71 produced it on every
+   * registration — `Server` and `BridgeService` both subscribed to the same
+   * `registerPlatformAccessories` event and the former delegated to the latter,
+   * so each call ran twice. That is fixed as of 2.3.0-beta.1 and the branch no
+   * longer fires, but it stays as a guard: it costs nothing, and being wrong
+   * about it once already cost users their accessories.
    */
   #publish(accessory: PlatformAccessory): void {
     try {
@@ -292,6 +294,28 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
         return;
       }
       this.log.warn(`Could not register ${accessory.displayName}: ${message}`);
+    }
+  }
+
+  /**
+   * Unregister one accessory from the bridge, tolerating a failure.
+   *
+   * The mirror of `#publish` and there for the same reason: pruning walks
+   * several accessories in a row, and hap-nodejs throws outright when asked to
+   * remove one the bridge does not hold. Letting that escape would abandon
+   * every stale accessory after it — left in the cache, still in HomeKit, and
+   * still being written to.
+   */
+  #unpublish(accessory: PlatformAccessory): void {
+    try {
+      this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+    } catch (error) {
+      const message = describe(error);
+      if (message.includes("Cannot find the bridged Accessory")) {
+        this.log.debug(`${accessory.displayName} was already unbridged: ${message}`);
+        return;
+      }
+      this.log.warn(`Could not remove ${accessory.displayName}: ${message}`);
     }
   }
 
@@ -347,7 +371,11 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
         continue;
       }
       this.log.info(`Removing stale accessory: ${accessory.displayName}`);
-      this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+      this.#unpublish(accessory);
+
+      // Local bookkeeping runs whether or not the bridge accepted the removal.
+      // If it did not, the accessory is already gone from the bridge's point of
+      // view, and keeping our own wrappers alive would only keep writing to it.
       this.#cached.delete(uuid);
       this.#zones.get(uuid)?.dispose();
       this.#zones.delete(uuid);
