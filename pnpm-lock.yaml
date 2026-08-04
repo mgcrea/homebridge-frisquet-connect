@@ -43,7 +43,7 @@ importers:
         specifier: ^0.21.8
         version: 0.21.10(synckit@0.11.11)(typescript@5.9.3)
       tsx:
-        specifier: ^4.20.6
+        specifier: ^4.23.5
         version: 4.23.5
       typescript:
         specifier: ^5.9.3
