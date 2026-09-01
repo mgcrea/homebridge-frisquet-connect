@@ -17,6 +17,13 @@
   "type": "module",
   "main": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
     "config.schema.json"
@@ -54,22 +61,22 @@
     "homebridge": "^2.0.0"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.5.4"
   },
   "devDependencies": {
-    "@tsconfig/node-lts": "^24.0.0",
+    "@tsconfig/node-lts": "^24.0.1",
     "@tsconfig/strictest": "^2.0.8",
     "@types/node": "^22",
-    "@vitest/coverage-v8": "^4.1.10",
-    "homebridge": "2.3.0-beta.1",
+    "@vitest/coverage-v8": "^4.1.11",
+    "homebridge": "^2.4.0",
     "msw": "^2.15.0",
-    "oxfmt": "^0.61.0",
-    "oxlint": "^1.76.0",
-    "release-it": "^21.0.1",
+    "oxfmt": "^0.65.0",
+    "oxlint": "^1.80.0",
+    "release-it": "^21.0.2",
     "tsdown": "^0.22.14",
-    "tsx": "^4.23.5",
+    "tsx": "^4.23.13",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.11"
   },
-  "packageManager": "pnpm@10.30.0"
+  "packageManager": "pnpm@11.25.0"
 }
