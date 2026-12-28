@@ -1,4 +1,4 @@
-import { ORDER_PATH } from "./const.js";
+import { DECIDEGREES_PER_DEGREE, ORDER_PATH } from "./const.js";
 import type { ZoneState } from "./types.js";
 
 /**
@@ -117,6 +117,22 @@ export const isNoopOrder = (zone: ZoneState, order: ZoneOrder): boolean => {
     (order.boost === undefined || order.boost === zone.isBoosting)
   );
 };
+
+/** The zone as it stands once the boiler has accepted `order`. */
+export const applyZoneOrder = (zone: ZoneState, order: ZoneOrder): ZoneState => ({
+  ...zone,
+  ...(order.selector !== undefined && { selector: order.selector }),
+  ...(order.comfortSetpoint !== undefined && {
+    comfortSetpoint: order.comfortSetpoint / DECIDEGREES_PER_DEGREE,
+  }),
+  ...(order.reducedSetpoint !== undefined && {
+    reducedSetpoint: order.reducedSetpoint / DECIDEGREES_PER_DEGREE,
+  }),
+  ...(order.frostSetpoint !== undefined && {
+    frostSetpoint: order.frostSetpoint / DECIDEGREES_PER_DEGREE,
+  }),
+  ...(order.boost !== undefined && { isBoosting: order.boost }),
+});
 
 /** An unset field changes nothing; a set one only counts if it differs. */
 const unchanged = (next: number | undefined, current: number | undefined): boolean =>

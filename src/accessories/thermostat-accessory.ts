@@ -4,7 +4,7 @@ import {
   MIN_TARGET_TEMPERATURE_C,
   TARGET_TEMPERATURE_STEP_C,
 } from "../api/const.js";
-import { isNoopOrder, type ZoneOrder } from "../api/orders.js";
+import { applyZoneOrder, isNoopOrder, type ZoneOrder } from "../api/orders.js";
 import {
   parseSiteState,
   parseZoneState,
@@ -18,6 +18,7 @@ import { MANUFACTURER } from "../settings.js";
 import { WriteCoalescer } from "../util/coalesce.js";
 import { serialNumberFor } from "../util/identity.js";
 import {
+  activeMode,
   describeZoneMode,
   quantizeTargetTemperature,
   selectorForTargetState,
@@ -27,6 +28,7 @@ import {
   toCurrentHeatingCoolingState,
   toDecidegrees,
   toTargetHeatingCoolingState,
+  withActiveSetpoint,
 } from "../util/mapping.js";
 
 /**
@@ -42,7 +44,10 @@ export class ThermostatAccessory {
   readonly #writer: WriteCoalescer<ZoneOrder>;
 
   #site: SiteState;
+  /** What HomeKit shows: moves optimistically as soon as a control is touched. */
   #zone: ZoneState;
+  /** What the boiler holds, as far as we know: last poll plus accepted orders. */
+  #reported: ZoneState;
 
   constructor(
     private readonly platform: FrisquetConnectPlatform,
@@ -51,7 +56,8 @@ export class ThermostatAccessory {
     zone: Zone,
   ) {
     this.#site = parseSiteState(site);
-    this.#zone = parseZoneState(zone);
+    this.#zone = withActiveSetpoint(parseZoneState(zone), this.#site.onHoliday);
+    this.#reported = this.#zone;
 
     const { Service, Characteristic } = this.platform;
 
@@ -92,7 +98,8 @@ export class ThermostatAccessory {
 
   update(site: Site, zone: Zone): void {
     this.#site = parseSiteState(site);
-    this.#zone = parseZoneState(zone);
+    this.#zone = withActiveSetpoint(parseZoneState(zone), this.#site.onHoliday);
+    this.#reported = this.#zone;
     this.#pushToHomeKit();
   }
 
@@ -127,9 +134,10 @@ export class ThermostatAccessory {
         if (selector === undefined) {
           return;
         }
-        this.#zone = { ...this.#zone, selector };
+        this.#zone = withActiveSetpoint({ ...this.#zone, selector }, this.#site.onHoliday);
         this.platform.log.info(`Setting ${this.#zone.name} to ${describeZoneMode(selector)}`);
         this.#writer.submit({ selector });
+        this.#pushToHomeKit();
       });
 
     this.#service
@@ -152,7 +160,7 @@ export class ThermostatAccessory {
         // Which setpoint this lands on depends on the mode in effect, not the
         // selector: adjusting the dial during a scheduled réduit period should
         // edit the réduit setpoint. CAMB itself is derived and unwritable.
-        const field = setpointFieldForMode(this.#zone.mode);
+        const field = setpointFieldForMode(activeMode(this.#zone, this.#site.onHoliday));
         this.#zone = { ...this.#zone, targetTemperature: celsius, [field]: celsius };
         this.platform.log.info(`Setting ${this.#zone.name} to ${celsius} °C`);
         this.#writer.submit({ [field]: toDecidegrees(celsius) });
@@ -190,11 +198,14 @@ export class ThermostatAccessory {
   }
 
   async #send(order: ZoneOrder): Promise<void> {
-    if (isNoopOrder(this.#zone, order)) {
+    // Compare with the boiler's state, not `#zone`: the handlers have already
+    // moved that one to the requested value, so every order would look like a no-op.
+    if (isNoopOrder(this.#reported, order)) {
       this.platform.log.debug(`Skipping a no-op order for ${this.#zone.name}`);
       return;
     }
     await this.platform.client.sendZoneOrder(this.platform.siteId, this.#zone, order);
+    this.#reported = applyZoneOrder(this.#reported, order);
     // Confirm rather than trust: re-read shortly so the boiler's own echo is
     // what HomeKit ends up displaying.
     this.platform.scheduleRefresh();
