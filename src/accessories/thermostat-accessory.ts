@@ -18,6 +18,7 @@ import { MANUFACTURER } from "../settings.js";
 import { WriteCoalescer } from "../util/coalesce.js";
 import { serialNumberFor } from "../util/identity.js";
 import {
+  activeMode,
   describeZoneMode,
   quantizeTargetTemperature,
   selectorForTargetState,
@@ -27,6 +28,7 @@ import {
   toCurrentHeatingCoolingState,
   toDecidegrees,
   toTargetHeatingCoolingState,
+  withActiveSetpoint,
 } from "../util/mapping.js";
 
 /**
@@ -54,7 +56,7 @@ export class ThermostatAccessory {
     zone: Zone,
   ) {
     this.#site = parseSiteState(site);
-    this.#zone = parseZoneState(zone);
+    this.#zone = withActiveSetpoint(parseZoneState(zone), this.#site.onHoliday);
     this.#reported = this.#zone;
 
     const { Service, Characteristic } = this.platform;
@@ -96,7 +98,7 @@ export class ThermostatAccessory {
 
   update(site: Site, zone: Zone): void {
     this.#site = parseSiteState(site);
-    this.#zone = parseZoneState(zone);
+    this.#zone = withActiveSetpoint(parseZoneState(zone), this.#site.onHoliday);
     this.#reported = this.#zone;
     this.#pushToHomeKit();
   }
@@ -132,9 +134,10 @@ export class ThermostatAccessory {
         if (selector === undefined) {
           return;
         }
-        this.#zone = { ...this.#zone, selector };
+        this.#zone = withActiveSetpoint({ ...this.#zone, selector }, this.#site.onHoliday);
         this.platform.log.info(`Setting ${this.#zone.name} to ${describeZoneMode(selector)}`);
         this.#writer.submit({ selector });
+        this.#pushToHomeKit();
       });
 
     this.#service
@@ -157,7 +160,7 @@ export class ThermostatAccessory {
         // Which setpoint this lands on depends on the mode in effect, not the
         // selector: adjusting the dial during a scheduled réduit period should
         // edit the réduit setpoint. CAMB itself is derived and unwritable.
-        const field = setpointFieldForMode(this.#zone.mode);
+        const field = setpointFieldForMode(activeMode(this.#zone, this.#site.onHoliday));
         this.#zone = { ...this.#zone, targetTemperature: celsius, [field]: celsius };
         this.platform.log.info(`Setting ${this.#zone.name} to ${celsius} °C`);
         this.#writer.submit({ [field]: toDecidegrees(celsius) });

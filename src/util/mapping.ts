@@ -136,6 +136,35 @@ export const setpointFieldForMode = (
   }
 };
 
+/**
+ * The mode in effect, without waiting for the boiler to recompute `MODE`.
+ *
+ * `MODE` lags a selector change by minutes. A permanent selector says what it
+ * will become; on auto the schedule only knows confort and réduit, so a
+ * lingering hors-gel is stale — and trusting it would edit the frost setpoint.
+ */
+export const activeMode = (zone: ZoneState, onHoliday: boolean): number | undefined => {
+  if (onHoliday || zone.isOverridden) {
+    return zone.mode;
+  }
+  if (zone.selector !== undefined && zone.selector !== ZONE_MODE.AUTO) {
+    return zone.selector;
+  }
+  return zone.mode === ZONE_MODE.HORS_GEL ? ZONE_MODE.CONFORT : zone.mode;
+};
+
+/**
+ * Show the setpoint a temperature write edits, rather than `CAMB`.
+ *
+ * `CAMB` is only recomputed on the boiler's uplink, so reading it back after a
+ * write returns the old value and HomeKit appears to undo the change.
+ */
+export const withActiveSetpoint = (zone: ZoneState, onHoliday: boolean): ZoneState => ({
+  ...zone,
+  targetTemperature:
+    zone[setpointFieldForMode(activeMode(zone, onHoliday))] ?? zone.targetTemperature,
+});
+
 /** For log lines. */
 export const describeZoneMode = (mode: number | undefined): string => {
   switch (mode) {

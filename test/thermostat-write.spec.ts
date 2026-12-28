@@ -10,11 +10,15 @@ import type { FrisquetConnectPlatform } from "../src/platform.js";
  */
 const setup = () => {
   const setters = new Map<string, (value: number) => void>();
+  const shown = new Map<string, number>();
   const names = new Proxy({}, { get: (_, key) => key });
   const service: Record<string, unknown> = {
     setCharacteristic: () => service,
     setPrimaryService: () => service,
-    updateCharacteristic: () => service,
+    updateCharacteristic: (name: string, value: number) => {
+      shown.set(name, value);
+      return service;
+    },
     getCharacteristic: (name: string) => {
       const characteristic = {
         setProps: () => characteristic,
@@ -49,8 +53,14 @@ const setup = () => {
     await vi.advanceTimersByTimeAsync(500);
   };
   const orders = () => sendZoneOrder.mock.calls.map((call) => call[2]);
-  return { set, orders, sendZoneOrder, thermostat };
+  return { set, orders, sendZoneOrder, thermostat, shown };
 };
+
+const poll = (carac: Record<string, unknown>) =>
+  [
+    siteSchema.parse({}),
+    zoneSchema.parse({ identifiant: "Z1", numero: 1, carac_zone: carac }),
+  ] as const;
 
 describe("ThermostatAccessory writes", () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -87,5 +97,27 @@ describe("ThermostatAccessory writes", () => {
     await set("TargetTemperature", 21);
     await set("TargetTemperature", 21);
     expect(orders()).toHaveLength(2);
+  });
+
+  it("keeps showing a new setpoint while CAMB still lags", async () => {
+    const { set, thermostat, shown } = setup();
+    await set("TargetTemperature", 19.5);
+    thermostat.update(...poll({ MODE: 6, SELECTEUR: 5, CAMB: 185, CONS_CONF: 195, CONS_RED: 170 }));
+    expect(shown.get("TargetTemperature")).toBe(19.5);
+  });
+
+  it("edits the setpoint of a mode MODE has not caught up with", async () => {
+    const { set, orders, thermostat } = setup();
+    thermostat.update(...poll({ MODE: 7, SELECTEUR: 6, CONS_CONF: 190, CONS_RED: 170 }));
+    await set("TargetTemperature", 20);
+    expect(orders()).toEqual([{ comfortSetpoint: 200 }]);
+  });
+
+  it("does not edit the frost setpoint just after leaving hors-gel", async () => {
+    const { set, orders, thermostat } = setup();
+    thermostat.update(...poll({ MODE: 8, SELECTEUR: 8, CONS_CONF: 190, CONS_HG: 80 }));
+    await set("TargetHeatingCoolingState", 3);
+    await set("TargetTemperature", 20);
+    expect(orders()).toEqual([{ selector: 5 }, { comfortSetpoint: 200 }]);
   });
 });
