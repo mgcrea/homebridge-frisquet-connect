@@ -97,7 +97,7 @@ password reaches your log files, including with `debug` on.
 | `SELECTEUR` = confort (6) / réduit (7) | Target state **Heat** |
 | `SELECTEUR` = hors-gel (8) | Target state **Off** — frost protection, not truly off |
 | `TAMB` | Current temperature |
-| `CAMB` | Target temperature |
+| `CONS_CONF` / `CONS_RED` / `CONS_HG`, whichever is active | Target temperature |
 | Setpoint leads the room by more than 1 °C | Current state **Heating** |
 | `CHAUDIERE_EN_VEILLE` | Current state **Off** |
 | `T_EXT` | Outdoor temperature sensor |
