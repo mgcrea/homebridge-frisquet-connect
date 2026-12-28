@@ -4,7 +4,7 @@ import {
   MIN_TARGET_TEMPERATURE_C,
   TARGET_TEMPERATURE_STEP_C,
 } from "../api/const.js";
-import { isNoopOrder, type ZoneOrder } from "../api/orders.js";
+import { applyZoneOrder, isNoopOrder, type ZoneOrder } from "../api/orders.js";
 import {
   parseSiteState,
   parseZoneState,
@@ -42,7 +42,10 @@ export class ThermostatAccessory {
   readonly #writer: WriteCoalescer<ZoneOrder>;
 
   #site: SiteState;
+  /** What HomeKit shows: moves optimistically as soon as a control is touched. */
   #zone: ZoneState;
+  /** What the boiler holds, as far as we know: last poll plus accepted orders. */
+  #reported: ZoneState;
 
   constructor(
     private readonly platform: FrisquetConnectPlatform,
@@ -52,6 +55,7 @@ export class ThermostatAccessory {
   ) {
     this.#site = parseSiteState(site);
     this.#zone = parseZoneState(zone);
+    this.#reported = this.#zone;
 
     const { Service, Characteristic } = this.platform;
 
@@ -93,6 +97,7 @@ export class ThermostatAccessory {
   update(site: Site, zone: Zone): void {
     this.#site = parseSiteState(site);
     this.#zone = parseZoneState(zone);
+    this.#reported = this.#zone;
     this.#pushToHomeKit();
   }
 
@@ -190,11 +195,14 @@ export class ThermostatAccessory {
   }
 
   async #send(order: ZoneOrder): Promise<void> {
-    if (isNoopOrder(this.#zone, order)) {
+    // Compare with the boiler's state, not `#zone`: the handlers have already
+    // moved that one to the requested value, so every order would look like a no-op.
+    if (isNoopOrder(this.#reported, order)) {
       this.platform.log.debug(`Skipping a no-op order for ${this.#zone.name}`);
       return;
     }
     await this.platform.client.sendZoneOrder(this.platform.siteId, this.#zone, order);
+    this.#reported = applyZoneOrder(this.#reported, order);
     // Confirm rather than trust: re-read shortly so the boiler's own echo is
     // what HomeKit ends up displaying.
     this.platform.scheduleRefresh();
