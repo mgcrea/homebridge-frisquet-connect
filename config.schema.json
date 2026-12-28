@@ -47,6 +47,71 @@
         "default": true,
         "description": "Adds a temperature sensor for the outdoor probe. Only appears if your boiler actually reports one."
       },
+      "exposeBoost": {
+        "title": "Expose boost",
+        "type": "boolean",
+        "default": false,
+        "description": "Adds a switch per zone, for zones where the boiler offers boost."
+      },
+      "exposeHotWater": {
+        "title": "Expose hot water modes",
+        "type": "boolean",
+        "default": false,
+        "description": "Adds one switch per hot water mode. Exactly one is on at a time."
+      },
+      "hotWaterModes": {
+        "title": "Hot water modes to show",
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "integer",
+          "oneOf": [
+            {
+              "title": "Max",
+              "enum": [
+                0
+              ]
+            },
+            {
+              "title": "Eco",
+              "enum": [
+                1
+              ]
+            },
+            {
+              "title": "Eco temporisé",
+              "enum": [
+                2
+              ]
+            },
+            {
+              "title": "Eco Plus",
+              "enum": [
+                3
+              ]
+            },
+            {
+              "title": "Eco Plus temporisé",
+              "enum": [
+                4
+              ]
+            },
+            {
+              "title": "Stop",
+              "enum": [
+                5
+              ]
+            }
+          ]
+        },
+        "description": "Leave empty for all. When Stop is included, turning off the active mode stops hot water; otherwise that switch turns itself back on."
+      },
+      "exposeHoliday": {
+        "title": "Expose holiday mode",
+        "type": "boolean",
+        "default": false,
+        "description": "Adds a read-only occupancy sensor that is triggered while holiday mode is active."
+      },
       "debug": {
         "title": "Verbose logging",
         "type": "boolean",
@@ -60,35 +125,57 @@
       "type": "fieldset",
       "title": "Account",
       "expandable": false,
-      "items": ["name", "email", "password"]
+      "items": [
+        "name",
+        "email",
+        "password"
+      ]
     },
     {
       "type": "fieldset",
       "title": "Boiler",
       "expandable": true,
       "expanded": false,
-      "items": ["siteId"]
+      "items": [
+        "siteId"
+      ]
     },
     {
       "type": "fieldset",
       "title": "Updates",
       "expandable": true,
       "expanded": false,
-      "items": ["pollInterval"]
+      "items": [
+        "pollInterval"
+      ]
     },
     {
       "type": "fieldset",
       "title": "Accessories",
       "expandable": true,
       "expanded": false,
-      "items": ["exposeOutsideTemperature"]
+      "items": [
+        "exposeOutsideTemperature",
+        "exposeBoost",
+        "exposeHotWater",
+        {
+          "key": "hotWaterModes",
+          "type": "checkboxes",
+          "condition": {
+            "functionBody": "return model.exposeHotWater === true;"
+          }
+        },
+        "exposeHoliday"
+      ]
     },
     {
       "type": "fieldset",
       "title": "Advanced",
       "expandable": true,
       "expanded": false,
-      "items": ["debug"]
+      "items": [
+        "debug"
+      ]
     }
   ]
 }

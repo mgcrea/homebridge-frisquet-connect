@@ -76,6 +76,10 @@ npm install -g homebridge-frisquet-connect
 | `siteId` | string | first boiler | Only needed when the account has more than one boiler. The plugin logs the available IDs at startup when it finds several. |
 | `pollInterval` | number | `180` | Seconds between reads. Minimum 60. |
 | `exposeOutsideTemperature` | boolean | `true` | Expose the outdoor probe as a temperature sensor, when the boiler reports one. |
+| `exposeBoost` | boolean | `false` | Add a boost switch for each zone that offers one. |
+| `exposeHotWater` | boolean | `false` | Add one switch per hot water mode. |
+| `hotWaterModes` | number[] | all | Hot water modes to show, by ID. The plugin logs the IDs at startup. Include Stop (`5`) to let turning off the active mode stop hot water. |
+| `exposeHoliday` | boolean | `false` | Add a read-only occupancy sensor, triggered while holiday mode is active. |
 | `debug` | boolean | `false` | Promote debug messages to the normal log. |
 
 ### Credentials
@@ -97,7 +101,7 @@ password reaches your log files, including with `debug` on.
 | `SELECTEUR` = confort (6) / réduit (7) | Target state **Heat** |
 | `SELECTEUR` = hors-gel (8) | Target state **Off** — frost protection, not truly off |
 | `TAMB` | Current temperature |
-| `CAMB` | Target temperature |
+| `CONS_CONF` / `CONS_RED` / `CONS_HG`, whichever is active | Target temperature |
 | Setpoint leads the room by more than 1 °C | Current state **Heating** |
 | `CHAUDIERE_EN_VEILLE` | Current state **Off** |
 | `T_EXT` | Outdoor temperature sensor |
@@ -167,9 +171,8 @@ they call is covered in pure form.
   from HomeKit are confirmed within seconds.
 - **One boiler at a time.** An account with several is supported via `siteId`,
   but only the selected boiler is exposed.
-- **Not exposed:** hot water (ECS) modes, boost, holiday mode, the weekly
-  schedule, and energy consumption. All are readable from the API and none are
-  wired up yet.
+- **Holiday mode is read-only.** The order that switches it on is not known.
+- **Not exposed:** the weekly schedule and energy consumption.
 - **No Eve history.** The `fakegato-history` integration was removed in 0.12
   along with the `historyInterval` and `historyDisabled` settings.
 

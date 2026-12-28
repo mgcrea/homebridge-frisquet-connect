@@ -13,6 +13,9 @@ import { FrisquetConnectClient } from "./api/client.js";
 import { ORDER_SETTLE_MS } from "./api/const.js";
 import { RequestPacer } from "./api/pacer.js";
 import { parseSiteState, parseZoneState, type Site, type SiteRef } from "./api/types.js";
+import { BoostAccessory } from "./accessories/boost-accessory.js";
+import { HolidayAccessory } from "./accessories/holiday-accessory.js";
+import { HotWaterAccessory } from "./accessories/hot-water-accessory.js";
 import { OutsideTemperatureAccessory } from "./accessories/outside-temperature-accessory.js";
 import { ThermostatAccessory } from "./accessories/thermostat-accessory.js";
 import {
@@ -22,7 +25,14 @@ import {
   type FrisquetConnectConfig,
 } from "./config.js";
 import { PLATFORM_NAME, PLUGIN_NAME } from "./settings.js";
-import { accessoryIdFor, OUTSIDE_DEVICE_ID, OUTSIDE_DISPLAY_NAME } from "./util/identity.js";
+import {
+  accessoryIdFor,
+  boostDeviceId,
+  HOLIDAY_DEVICE_ID,
+  HOT_WATER_DEVICE_ID,
+  OUTSIDE_DEVICE_ID,
+  OUTSIDE_DISPLAY_NAME,
+} from "./util/identity.js";
 import { AccessoryCategory } from "./util/mapping.js";
 
 /**
@@ -41,6 +51,10 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
   readonly #cached = new Map<string, PlatformAccessory>();
   readonly #zones = new Map<string, ThermostatAccessory>();
 
+  readonly #boosts = new Map<string, BoostAccessory>();
+
+  #hotWater: HotWaterAccessory | undefined;
+  #holiday: HolidayAccessory | undefined;
   #outside: OutsideTemperatureAccessory | undefined;
   #outsideUuid: string | undefined;
   #client: FrisquetConnectClient | undefined;
@@ -174,6 +188,10 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
     for (const zone of this.#zones.values()) {
       zone.dispose();
     }
+    for (const boost of this.#boosts.values()) {
+      boost.dispose();
+    }
+    this.#hotWater?.dispose();
     this.#outside?.dispose();
   }
 
@@ -232,6 +250,8 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
       this.#registerOutside(uuid, site);
     }
 
+    this.#registerExtras(site, seen);
+
     this.#pruneStale(seen);
   }
 
@@ -264,6 +284,87 @@ export class FrisquetConnectPlatform implements DynamicPlatformPlugin {
       AccessoryCategory.THERMOSTAT,
     );
     this.#zones.set(uuid, new ThermostatAccessory(this, accessory, site, zone));
+    this.#publish(accessory);
+    this.#cached.set(uuid, accessory);
+  }
+
+  /**
+   * The opt-in accessories: boost, hot water and holiday mode.
+   *
+   * Once registered, one stays for as long as its option is on, even if the
+   * boiler briefly stops reporting the feature. Pruning on a single odd poll
+   * would cost the user its room, scenes and automations.
+   */
+  #registerExtras(site: Site, seen: Set<string>): void {
+    const { exposeBoost, exposeHotWater, exposeHoliday } = this.options;
+    const state = parseSiteState(site);
+
+    for (const zone of exposeBoost ? site.zones : []) {
+      const uuid = this.#uuidFor(boostDeviceId(zone.identifiant));
+      if (!zone.boost_disponible && !this.#cached.has(uuid)) {
+        this.log.debug(`Boost is not available for ${zone.nom ?? zone.identifiant}`);
+        continue;
+      }
+      seen.add(uuid);
+      const existing = this.#boosts.get(uuid);
+      if (existing) {
+        existing.update(zone);
+        continue;
+      }
+      const name = `Boost ${zone.nom ?? zone.identifiant}`;
+      this.#attach(uuid, name, AccessoryCategory.SWITCH, (accessory) => {
+        this.#boosts.set(uuid, new BoostAccessory(this, accessory, site, zone));
+      });
+    }
+
+    const hotWaterUuid = this.#uuidFor(HOT_WATER_DEVICE_ID);
+    if (exposeHotWater && (state.hotWaterMode !== undefined || this.#cached.has(hotWaterUuid))) {
+      seen.add(hotWaterUuid);
+      if (this.#hotWater) {
+        this.#hotWater.update(state);
+      } else if (state.hotWaterModes.length > 0) {
+        const modes = state.hotWaterModes.map((mode) => `${mode.id} = ${mode.name}`).join(", ");
+        this.log.info(`Hot water modes reported by the boiler: ${modes}`);
+        this.#attach(hotWaterUuid, "Eau chaude", AccessoryCategory.SWITCH, (accessory) => {
+          this.#hotWater = new HotWaterAccessory(this, accessory, site);
+        });
+      }
+    }
+
+    if (exposeHoliday) {
+      const uuid = this.#uuidFor(HOLIDAY_DEVICE_ID);
+      seen.add(uuid);
+      if (this.#holiday) {
+        this.#holiday.update(state);
+      } else {
+        this.#attach(uuid, "Mode vacances", AccessoryCategory.SENSOR, (accessory) => {
+          this.#holiday = new HolidayAccessory(this, accessory, state);
+        });
+      }
+    }
+  }
+
+  #uuidFor(deviceId: string): string {
+    return this.api.hap.uuid.generate(accessoryIdFor(this.siteId, deviceId));
+  }
+
+  /** Reuse the cached accessory or create one, then let `setup` wire it. */
+  #attach(
+    uuid: string,
+    name: string,
+    category: number,
+    setup: (accessory: PlatformAccessory) => void,
+  ): void {
+    const cached = this.#cached.get(uuid);
+    if (cached) {
+      this.log.info(`Restoring ${cached.displayName}`);
+      setup(cached);
+      this.api.updatePlatformAccessories([cached]);
+      return;
+    }
+    this.log.info(`Adding ${name}`);
+    const accessory = new this.api.platformAccessory(name, uuid, category);
+    setup(accessory);
     this.#publish(accessory);
     this.#cached.set(uuid, accessory);
   }

@@ -13,6 +13,11 @@ export type FrisquetConnectConfig = {
   pollIntervalMs: number;
   writeDebounceMs: number;
   exposeOutsideTemperature: boolean;
+  exposeBoost: boolean;
+  exposeHotWater: boolean;
+  /** Hot-water mode ids to expose; empty means every one the API lists. */
+  hotWaterModes: number[];
+  exposeHoliday: boolean;
   debug: boolean;
 };
 
@@ -30,6 +35,9 @@ const string = (value: unknown): string | undefined => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 };
+
+const integers = (value: unknown): number[] =>
+  Array.isArray(value) ? value.map(Number).filter((entry) => Number.isInteger(entry)) : [];
 
 /**
  * Validate and normalise the raw config.json block.
@@ -69,6 +77,10 @@ export const parseConfig = (config: PlatformConfig): FrisquetConnectConfig => {
     // On by default, but only registered when the boiler actually reports an
     // outside probe — plenty of installations have none.
     exposeOutsideTemperature: boolean(config["exposeOutsideTemperature"], true),
+    exposeBoost: boolean(config["exposeBoost"], false),
+    exposeHotWater: boolean(config["exposeHotWater"], false),
+    hotWaterModes: integers(config["hotWaterModes"]),
+    exposeHoliday: boolean(config["exposeHoliday"], false),
     debug: boolean(config["debug"], false),
   };
 };
