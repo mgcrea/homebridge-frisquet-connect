@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hotWaterModeName, type HotWaterMode } from "../util/hot-water.js";
 import { DECIDEGREES_PER_DEGREE } from "./const.js";
 
 /**
@@ -122,6 +123,7 @@ export const siteSchema = z.object({
   produit: produitSchema.default({}),
   carac_site: caracSiteSchema.default({ CHAUDIERE_EN_VEILLE: false }),
   ecs: ecsSchema.default({}),
+  modes_ecs: z.array(modeEcsSchema).default([]),
   environnement: environnementSchema.default({}),
   vacances: vacancesSchema.default({ MODE_VACANCES: false }),
   zones: z.array(zoneSchema).default([]),
@@ -198,6 +200,10 @@ export type SiteState = {
   outsideTemperature: number | undefined;
   boilerStandby: boolean;
   onHoliday: boolean;
+  /** Active hot-water mode id; absent when the boiler makes no hot water. */
+  hotWaterMode: number | undefined;
+  /** Every mode the API lists, which can be more than the app offers. */
+  hotWaterModes: HotWaterMode[];
   /** When the boiler last uplinked. Lags real time by several minutes. */
   lastSeenAt: Date | undefined;
   /**
@@ -227,6 +233,10 @@ export const parseSiteState = (site: Site): SiteState => {
     outsideTemperature: fromDecidegrees(site.environnement.T_EXT),
     boilerStandby: site.carac_site.CHAUDIERE_EN_VEILLE,
     onHoliday: site.vacances.MODE_VACANCES,
+    hotWaterMode: site.ecs.MODE_ECS?.id ?? undefined,
+    hotWaterModes: site.modes_ecs.flatMap(({ id, nom }) =>
+      typeof id === "number" && nom ? [{ id, name: hotWaterModeName(nom) }] : [],
+    ),
     lastSeenAt: parseEpochSeconds(site.date_derniere_remontee),
     alarms: site.alarmes.map((alarm) => alarm.nom).filter((nom): nom is string => Boolean(nom)),
     model: model || "Frisquet Connect",

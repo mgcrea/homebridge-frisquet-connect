@@ -22,7 +22,7 @@ import type { ZoneState } from "./types.js";
  *   - SELECTEUR_Z1  8 → 5 → 8, echoed back on the next read.
  *
  * Following the same pattern but not individually exercised: CONS_RED_Z*,
- * CONS_HG_Z*, ACTIVITE_BOOST_Z*. A wrong `cle` is accepted with a 200 and then
+ * CONS_HG_Z*, ACTIVITE_BOOST_Z*, MODE_ECS. A wrong `cle` is accepted with a 200 and then
  * silently dropped, which is why the probe diffs the whole `carac_zone` instead
  * of trusting the status code — re-run it if a write ever appears to do nothing.
  * ---------------------------------------------------------------------------
@@ -86,16 +86,22 @@ export const buildOrderPairs = (zone: ZoneState, order: ZoneOrder): OrderPair[] 
 };
 
 /** The single place the wire shape of a write is decided. */
+const buildRequest = (siteId: string, pairs: OrderPair[]): OrderRequest => ({
+  method: "POST",
+  path: ORDER_PATH(siteId),
+  body: JSON.stringify(pairs),
+  contentType: "application/json",
+});
+
 export const buildZoneOrderRequest = (
   siteId: string,
   zone: ZoneState,
   order: ZoneOrder,
-): OrderRequest => ({
-  method: "POST",
-  path: ORDER_PATH(siteId),
-  body: JSON.stringify(buildOrderPairs(zone, order)),
-  contentType: "application/json",
-});
+): OrderRequest => buildRequest(siteId, buildOrderPairs(zone, order));
+
+/** Hot water belongs to the boiler, not a zone, so its key carries no suffix. */
+export const buildHotWaterModeRequest = (siteId: string, mode: number): OrderRequest =>
+  buildRequest(siteId, [{ cle: "MODE_ECS", valeur: String(mode) }]);
 
 /**
  * True when the order would change nothing the boiler is not already doing.

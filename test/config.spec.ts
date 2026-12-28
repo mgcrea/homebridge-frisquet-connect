@@ -23,6 +23,10 @@ describe("parseConfig", () => {
     expect(config.siteId).toBeUndefined();
     expect(config.exposeOutsideTemperature).toBe(true);
     expect(config.debug).toBe(false);
+    expect(config.exposeBoost).toBe(false);
+    expect(config.exposeHotWater).toBe(false);
+    expect(config.hotWaterModes).toEqual([]);
+    expect(config.exposeHoliday).toBe(false);
   });
 
   it("still accepts the 0.x 'username' key", () => {

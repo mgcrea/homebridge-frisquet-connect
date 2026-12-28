@@ -25,3 +25,7 @@ export const OUTSIDE_DEVICE_ID = "T_EXT";
 
 /** Kept in French to match what 0.x registered, so the accessory is recognised. */
 export const OUTSIDE_DISPLAY_NAME = "Sonde extérieure";
+
+export const boostDeviceId = (zoneIdentifier: string): string => `${zoneIdentifier}:boost`;
+export const HOT_WATER_DEVICE_ID = "ECS";
+export const HOLIDAY_DEVICE_ID = "VACANCES";

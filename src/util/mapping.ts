@@ -25,7 +25,7 @@ export const TargetHeatingCoolingState = { OFF: 0, HEAT: 1, COOL: 2, AUTO: 3 } a
 export const TemperatureDisplayUnits = { CELSIUS: 0, FAHRENHEIT: 1 } as const;
 
 /** `Categories`, passed to `new PlatformAccessory` for the Home-app tile icon. */
-export const AccessoryCategory = { THERMOSTAT: 9, SENSOR: 10 } as const;
+export const AccessoryCategory = { SWITCH: 8, THERMOSTAT: 9, SENSOR: 10 } as const;
 
 // ---------------------------------------------------------------------------
 // Temperatures

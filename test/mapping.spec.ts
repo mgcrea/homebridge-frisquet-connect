@@ -18,6 +18,8 @@ const site = (overrides: Partial<SiteState> = {}): SiteState => ({
   outsideTemperature: 10.5,
   boilerStandby: false,
   onHoliday: false,
+  hotWaterMode: undefined,
+  hotWaterModes: [],
   lastSeenAt: undefined,
   alarms: [],
   model: "Condensation Hydromotrix",

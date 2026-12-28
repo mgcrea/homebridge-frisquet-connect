@@ -2,7 +2,12 @@ import type { FrisquetConnectAuth, AuthLogger } from "./auth.js";
 import { redact } from "./auth.js";
 import { BASE_URL, REQUEST_TIMEOUT_MS, SITE_PATH, USER_AGENT } from "./const.js";
 import { ApiError, AuthenticationError, ServiceUnavailableError } from "./errors.js";
-import { buildZoneOrderRequest, type ZoneOrder } from "./orders.js";
+import {
+  buildHotWaterModeRequest,
+  buildZoneOrderRequest,
+  type OrderRequest,
+  type ZoneOrder,
+} from "./orders.js";
 import type { RequestPacer } from "./pacer.js";
 import { siteSchema, type Site, type ZoneState } from "./types.js";
 
@@ -42,7 +47,15 @@ export class FrisquetConnectClient {
 
   /** Apply a change to one zone. See api/orders.ts for the wire shape. */
   async sendZoneOrder(siteId: string, zone: ZoneState, order: ZoneOrder): Promise<void> {
-    const request = buildZoneOrderRequest(siteId, zone, order);
+    await this.#sendOrder(buildZoneOrderRequest(siteId, zone, order));
+  }
+
+  /** Select one of the site's `modes_ecs`. */
+  async sendHotWaterMode(siteId: string, mode: number): Promise<void> {
+    await this.#sendOrder(buildHotWaterModeRequest(siteId, mode));
+  }
+
+  async #sendOrder(request: OrderRequest): Promise<void> {
     await this.#request<unknown>({
       method: request.method,
       path: request.path,
